@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Straw+Berry — a design agency that grows things with care</title>
+<meta name="description" content="Straw+Berry is a design agency with a soft touch and serious engineering. Product design, brand, interactive spaces and AI tools.">
+<meta name="theme-color" content="#fdeef0">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Figtree:wght@400;500;600&family=Fraunces:opsz,wght,SOFT@9..144,300..600,100&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="logo" href="#main" aria-label="Straw+Berry, home">
+    <img src="assets/favicon.svg" alt="" width="30" height="30">
+    <span>Straw<i>+</i>Berry</span>
+  </a>
+  <nav aria-label="Main">
+    <a href="#family">The family</a>
+    <a href="#craft">What we do</a>
+    <a href="#care">How we care</a>
+    <a class="pill" href="#hello">Say hello</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="hero-copy">
+      <h1>Soft on the outside.<br><em>Serious engineering</em> inside.</h1>
+      <p>Straw+Berry is a design agency that looks after ideas the way you'd look after something small and new: patiently, closely, and with very good tools.</p>
+      <div class="actions">
+        <a class="btn" href="#family">Meet the family</a>
+        <a class="btn ghost" href="#hello">Start something</a>
+      </div>
+    </div>
+    <figure class="berry">
+      <canvas id="berry" role="img" aria-label="A strawberry drawn from 200 points, slowly turning"></canvas>
+      <figcaption>
+        <span>200 seeds, placed by code</span>
+        <span>137.5° apart</span>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section id="family" class="section">
+    <div class="head">
+      <h2>One mother plant, many runners</h2>
+      <p>A strawberry plant sends out runners, and each one roots into a new plant. Every app, tool and study here grew that way, and all of them come home to Straw+Berry.</p>
+    </div>
+    <div class="filters" role="group" aria-label="Filter projects">
+      <button type="button" data-filter="all" aria-pressed="true">Everything</button>
+      <button type="button" data-filter="product" aria-pressed="false">Apps and products</button>
+      <button type="button" data-filter="study" aria-pressed="false">Design work</button>
+      <button type="button" data-filter="play" aria-pressed="false">Tools and play</button>
+    </div>
+    <p class="sr" role="status" id="count"></p>
+    <ul class="grid" id="grid"></ul>
+  </section>
+
+  <section id="craft" class="section craft">
+    <div class="head">
+      <h2>What we do</h2>
+      <p>Design and build under one roof, so nothing gets lost in the handover.</p>
+    </div>
+    <dl>
+      <div><dt>Product design</dt><dd>Research, flows and interfaces for apps and dashboards, tested with real people before they ship.</dd><dd class="spec">research · UX · prototypes · dashboards</dd></div>
+      <div><dt>Brand and identity</dt><dd>Names, marks, icon sets and the rules that keep them looking like one family.</dd><dd class="spec">identity · icons · motion · SVG</dd></div>
+      <div><dt>AI and creative tech</dt><dd>Creative pipelines, agent workflows and local-first AI that stays on your own machine.</dd><dd class="spec">local models · agents · pipelines</dd></div>
+      <div><dt>Interactive spaces</dt><dd>Experiences for real rooms that make them more interesting to be in.</dd><dd class="spec">installations · XR · games</dd></div>
+    </dl>
+  </section>
+
+  <section id="care" class="section care">
+    <h2>How we care</h2>
+    <ul>
+      <li><h3>We listen first</h3><p>Before a single screen, we find out who it's for and what a hard day looks like for them.</p></li>
+      <li><h3>We keep it calm</h3><p>Loud things should be rare. An interface earns attention only when something needs you.</p></li>
+      <li><h3>We build what we draw</h3><p>Prototypes run in the browser early, so decisions come from using the thing.</p></li>
+      <li><h3>We stay after launch</h3><p>Shipping is when the looking-after begins: fixes, tweaks and the next runner.</p></li>
+    </ul>
+  </section>
+
+  <section id="hello" class="hello">
+    <h2>Got a seed of an idea?</h2>
+    <p>Bring it early, even half-formed. That's our favourite size.</p>
+    <a class="btn" href="https://raghavprasanna.co.uk/#about" target="_blank" rel="noopener">Get in touch</a>
+  </section>
+</main>
+
+<footer>
+  <span>Straw+Berry, a design agency in the United Kingdom</span>
+  <span><a href="https://raghavprasanna.co.uk/" target="_blank" rel="noopener">Founder's portfolio</a></span>
+</footer>
+
+<script src="main.js"></script>
+</body>
+</html>
