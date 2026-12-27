@@ -185,7 +185,7 @@ if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
 
 // "Start a project": a sentence with blanks instead of a form
 const brief = document.getElementById("brief");
-const blanks = [...brief.querySelectorAll(".sentence input, .sentence select")];
+const blanks = [...brief.querySelectorAll(".sentence input")];
 const ruler = document.body.appendChild(document.createElement("span"));
 ruler.className = "ruler";
 function fit(field) {
@@ -195,26 +195,106 @@ function fit(field) {
   field.style.width = Math.ceil(ruler.offsetWidth) + 4 + "px";
 }
 const fitAll = () => blanks.forEach(fit);
-blanks.forEach(field => field.addEventListener("input", () => { field.setCustomValidity(""); fit(field); }));
+blanks.forEach(field => field.addEventListener("input", () => fit(field)));
 addEventListener("resize", fitAll);
 document.fonts.ready.then(fitAll);
 fitAll();
+
+// Our own dropdown. The real <select> stays hidden underneath and still holds the value.
+const make = (tag, props) => Object.assign(document.createElement(tag), props);
+brief.querySelectorAll("select").forEach(select => {
+  const box = make("span", { className: "pick" });
+  const word = make("button", { type: "button", className: "pick-word" });
+  const menu = make("span", { className: "pick-menu", id: `pick-${select.name}`, hidden: true });
+  const options = [...select.options].map((o, i) => make("span", { id: `${menu.id}-${i}`, textContent: o.text }));
+  menu.setAttribute("role", "listbox");
+  menu.setAttribute("aria-label", select.getAttribute("aria-label"));
+  options.forEach(o => o.setAttribute("role", "option"));
+  menu.append(...options);
+  Object.entries({ role: "combobox", "aria-haspopup": "listbox", "aria-controls": menu.id, "aria-expanded": "false", "aria-label": select.getAttribute("aria-label") })
+    .forEach(([k, v]) => word.setAttribute(k, v));
+  select.hidden = true;
+  select.after(box);
+  box.append(word, menu);
+
+  let at = select.selectedIndex;
+  const mark = i => {
+    at = (i + options.length) % options.length;
+    options.forEach((o, n) => o.classList.toggle("at", n === at));
+    word.setAttribute("aria-activedescendant", options[at].id);
+  };
+  const sync = () => {
+    word.textContent = select.options[select.selectedIndex].text;
+    options.forEach((o, n) => o.setAttribute("aria-selected", n === select.selectedIndex));
+  };
+  function open() {
+    menu.hidden = false;
+    word.setAttribute("aria-expanded", "true");
+    mark(select.selectedIndex);
+    // keep the whole menu on screen
+    menu.style.translate = "0 0";
+    menu.classList.remove("up");
+    const r = menu.getBoundingClientRect();
+    menu.style.translate = `${Math.min(0, document.documentElement.clientWidth - 16 - r.right)}px 0`;
+    menu.classList.toggle("up", r.bottom > innerHeight - 16);
+  }
+  function close() {
+    menu.hidden = true;
+    word.setAttribute("aria-expanded", "false");
+    word.removeAttribute("aria-activedescendant");
+  }
+  const choose = i => { select.selectedIndex = i; sync(); close(); };
+
+  word.addEventListener("click", () => menu.hidden ? open() : close());
+  word.addEventListener("keydown", e => {
+    const steps = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: options.length - 1 };
+    if (e.key in steps) { e.preventDefault(); if (menu.hidden) open(); else mark(steps[e.key]); }
+    else if ((e.key === "Enter" || e.key === " ") && !menu.hidden) { e.preventDefault(); choose(at); }
+    else if (e.key === "Escape") close();
+    else if (e.key === "Tab" && !menu.hidden) choose(at);
+  });
+  options.forEach((o, i) => {
+    o.addEventListener("pointermove", () => mark(i));
+    o.addEventListener("click", () => { choose(i); word.focus(); });
+  });
+  menu.addEventListener("pointerdown", e => e.preventDefault()); // focus stays on the word
+  word.addEventListener("blur", close);
+  addEventListener("pointerdown", e => { if (!box.contains(e.target)) close(); });
+  sync();
+});
 
 const direct = document.getElementById("direct");
 direct.innerHTML = contactEmail
   ? `Or write to us directly<br><a href="mailto:${contactEmail}">${contactEmail}</a>`
   : `Or find us here<br><a href="${bookingUrl}" ${external}>Founder’s portfolio</a>`;
 
-brief.querySelector("button").addEventListener("click", () => {
-  const { email, phone } = brief.elements;
-  email.setCustomValidity(email.value || phone.value ? "" : "Add an email address or a phone number");
+// Our own messages in place of the browser's pop-up bubbles
+const status = brief.querySelector(".status");
+brief.noValidate = true;
+function problem() {
+  const { name, email, phone, consent } = brief.elements;
+  if (!name.value.trim()) return [name, "Add your name"];
+  if (email.validity.typeMismatch) return [email, "That email address doesn’t look complete"];
+  if (!email.value && !phone.value.trim()) return [email, "Add an email address or a phone number"];
+  if (!consent.checked) return [consent, "Tick the box so we can contact you"];
+}
+brief.addEventListener("input", () => {
+  status.textContent = "";
+  brief.querySelectorAll("[aria-invalid]").forEach(el => el.removeAttribute("aria-invalid"));
 });
 brief.addEventListener("submit", async e => {
   e.preventDefault();
+  const wrong = problem();
+  if (wrong) {
+    const [field, message] = wrong;
+    status.textContent = message;
+    field.setAttribute("aria-invalid", "true");
+    field.focus();
+    return;
+  }
   const f = Object.fromEntries(new FormData(brief));
   const reach = [f.email, f.phone].filter(Boolean).join(" or ");
   const message = `My name is ${f.name} and I’d like to talk about ${f.what} that is ${f.stage}. Reach me at ${reach}.`;
-  const status = brief.querySelector(".status");
   if (contactEmail) {
     location.href = `mailto:${contactEmail}?subject=${encodeURIComponent("New project from " + f.name)}&body=${encodeURIComponent(message)}`;
     status.textContent = "Your email app should open with the message ready to send";
@@ -250,3 +330,48 @@ buttons.forEach((b, i) => {
 services.addEventListener("animationend", () => show(group, (slide + 1) % 3));
 new IntersectionObserver(([e]) => services.classList.toggle("paused", !e.isIntersecting)).observe(services);
 show(0, 0);
+
+// A thin scrollbar of our own, for mouse users. Touch screens keep their own, which already stays out of the way.
+if (matchMedia("(pointer: fine)").matches) {
+  const root = document.documentElement;
+  root.classList.add("own-scroll");
+  const bar = document.body.appendChild(make("div", { className: "scrollbar" }));
+  bar.setAttribute("aria-hidden", "true");
+  const thumb = bar.appendChild(make("i", {}));
+  let rest, held = null;
+  const size = () => {
+    const track = innerHeight - 8, page = root.scrollHeight;
+    const height = Math.max(40, track * innerHeight / page);
+    return { height, room: track - height, scroll: page - innerHeight };
+  };
+  const go = top => lenis ? lenis.scrollTo(top, { immediate: true }) : scrollTo(0, top);
+  function place() {
+    const { height, room, scroll } = size();
+    bar.hidden = scroll <= 0;
+    thumb.style.height = height + "px";
+    thumb.style.translate = `0 ${scroll > 0 ? room * scrollY / scroll : 0}px`;
+  }
+  addEventListener("scroll", () => {
+    place();
+    bar.classList.add("on");
+    clearTimeout(rest);
+    rest = setTimeout(() => bar.classList.remove("on"), 900);
+  }, { passive: true });
+  bar.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    const { height, room, scroll } = size();
+    if (e.target !== thumb) go((e.clientY - 4 - height / 2) * scroll / room);
+    held = { y: e.clientY, top: e.target === thumb ? scrollY : (e.clientY - 4 - height / 2) * scroll / room };
+    bar.setPointerCapture(e.pointerId);
+    bar.classList.add("held");
+  });
+  bar.addEventListener("pointermove", e => {
+    if (!held) return;
+    const { room, scroll } = size();
+    go(held.top + (e.clientY - held.y) * scroll / room);
+  });
+  bar.addEventListener("lostpointercapture", () => { held = null; bar.classList.remove("held"); });
+  new ResizeObserver(place).observe(document.body);
+  addEventListener("resize", place);
+  place();
+}
