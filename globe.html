@@ -33,17 +33,59 @@
       </label>
       <button type="button" class="link" id="sample">Try a sample map</button>
 
+      <fieldset class="ready">
+        <legend>Ready-made globes</legend>
+        <div class="presets" id="ready"></div>
+        <p class="hint" id="credit"></p>
+      </fieldset>
+
+      <div class="fold" id="edit" hidden>
+        <button type="button" class="fold-button" aria-expanded="false" aria-controls="edit-body">Adjust the picture<i class="chevron"></i></button>
+        <div class="panel" id="edit-body" hidden>
+          <div>
+            <p class="name">Crop</p>
+            <canvas id="crop" aria-label="Drag over the picture to crop it"></canvas>
+            <p class="hint">Drag over the picture to keep only that part</p>
+            <button type="button" class="link" id="uncrop" hidden>Use the whole picture</button>
+          </div>
+          <div class="panel" data-mode="globe">
+            <p class="name">Position</p>
+            <label class="slide">Turn <input type="range" id="pos-x" min="-180" max="180" value="0"></label>
+            <label class="slide patch-only">Up or down <input type="range" id="pos-y" min="-60" max="60" value="0"></label>
+            <label class="slide patch-only">Size <input type="range" id="pos-size" min="30" max="180" value="100"></label>
+            <p class="hint">Or drag it on the Cuts and stitching view</p>
+            <fieldset class="seg">
+              <legend>Pinched poles</legend>
+              <label><input type="radio" name="poles" value="keep" checked><span>Keep</span></label>
+              <label><input type="radio" name="poles" value="smooth"><span>Smooth</span></label>
+              <label><input type="radio" name="poles" value="colour"><span>Colour</span></label>
+              <div id="pole-row"><div class="swatches" data-for="pole-colour"><span>Pole colour</span><input type="hidden" id="pole-colour" value="#ffffff"></div></div>
+            </fieldset>
+          </div>
+          <div class="panel">
+            <p class="name">Text</p>
+            <div class="add"><input type="text" id="label-text" maxlength="40" placeholder="Name, date or place" aria-label="Text to add"><button type="button" class="pill" id="label-add">Add</button></div>
+            <ul id="labels"></ul>
+            <div class="panel" id="label-style" hidden>
+              <label class="slide">Text size <input type="range" id="label-size" min="2" max="20" value="6"></label>
+              <div class="swatches" data-for="label-colour"><span>Text colour</span><input type="hidden" id="label-colour" value="#ffffff"></div>
+              <p class="hint">Drag the text on the Cuts and stitching view to place it</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <fieldset class="seg" id="fit-set" data-mode="globe" hidden>
         <legend>This image isn’t 2:1, so how should it cover the globe?</legend>
         <label><input type="radio" name="fit" value="patch" checked><span>Patch</span></label>
         <label><input type="radio" name="fit" value="wrap"><span>Wrap</span></label>
         <label><input type="radio" name="fit" value="stretch"><span>Stretch</span></label>
         <p class="hint" id="fit-note"></p>
-        <label class="colour" id="colour-row">Background <input type="color" id="colour" value="#888888"></label>
+        <div id="colour-row"><div class="swatches" data-for="colour"><span>Background</span><input type="hidden" id="colour" value="#888888"></div></div>
       </fieldset>
 
       <div data-mode="globe">
-        <label class="num">Globe diameter <span><input type="number" id="diameter" value="15" min="4" max="60" step="0.5"> cm</span></label>
+        <label class="num">Globe diameter <span><input type="number" id="diameter" value="15" min="4" max="60" step="0.5"> <i class="unit">cm</i></span></label>
         <div class="presets" data-for="diameter"><button type="button" value="10">Small 10</button><button type="button" value="15">Desk 15</button><button type="button" value="30">Classroom 30</button></div>
         <fieldset class="seg">
           <legend>Strips around the globe</legend>
@@ -51,13 +93,14 @@
           <label><input type="radio" name="gores" value="18"><span>18</span></label>
           <label><input type="radio" name="gores" value="24"><span>24</span></label>
         </fieldset>
-        <label class="num">Glue overlap <span><input type="number" id="tab" value="3" min="0" max="8" step="0.5"> mm</span></label>
+        <label class="num">Glue overlap <span><input type="number" id="tab" value="3" min="0" max="8" step="0.5"> <i class="unit">mm</i></span></label>
+        <label class="check"><input type="checkbox" id="bands" checked>Add equator and pole marking bands</label>
       </div>
 
       <div data-mode="poster" hidden>
-        <label class="num">Poster width <span><input type="number" id="width" value="60" min="10" max="300" step="1"> cm</span></label>
+        <label class="num">Poster width <span><input type="number" id="width" value="60" min="10" max="300" step="1"> <i class="unit">cm</i></span></label>
         <div class="presets" data-for="width"><button type="button" value="40">40</button><button type="button" value="60">60</button><button type="button" value="100">100</button></div>
-        <label class="num">Page overlap <span><input type="number" id="overlap" value="10" min="0" max="30" step="1"> mm</span></label>
+        <label class="num">Page overlap <span><input type="number" id="overlap" value="10" min="0" max="30" step="1"> <i class="unit">mm</i></span></label>
         <fieldset class="seg">
           <legend>Sheets</legend>
           <label><input type="radio" name="size" value="exact" checked><span>Exact width</span></label>
@@ -78,8 +121,13 @@
       <div class="print" id="print" hidden>
         <h2>Print settings</h2>
         <dl id="specs"></dl>
+        <h2>Cost estimate</h2>
+        <label class="num">Paper, per sheet <input type="number" class="price" id="price-paper" min="0" step="any" placeholder="price"></label>
+        <label class="num">Ink, per solid page <input type="number" class="price" id="price-ink" min="0" step="any" placeholder="price"></label>
+        <p class="hint" id="cost" role="status"></p>
       </div>
       <button type="button" class="pill primary" id="download" disabled>Download PDF</button>
+      <button type="button" class="pill" id="test" data-mode="globe" disabled>Download test strip only</button>
     </form>
 
     <section class="view" aria-label="Preview">
@@ -91,6 +139,7 @@
             <label data-mode="globe"><input type="radio" name="view" value="ball" checked><span>3D globe</span></label>
             <label><input type="radio" name="view" value="map"><span>Cuts and stitching</span></label>
             <label><input type="radio" name="view" value="pages"><span>Print pages</span></label>
+            <label data-mode="globe"><input type="radio" name="view" value="build"><span>Assembly guide</span></label>
           </fieldset>
           <fieldset class="checks" id="layers">
             <legend class="sr">Show on the preview</legend>
@@ -101,11 +150,43 @@
         </div>
         <p class="hint" id="legend"></p>
         <canvas id="ball" width="800" height="800" aria-label="3D preview of the globe. Drag to turn it"></canvas>
+        <div class="player" id="player" hidden>
+          <button type="button" class="pill primary" id="play">Play</button>
+          <button type="button" class="pill" id="back">Back</button>
+          <button type="button" class="pill" id="forward">Next</button>
+          <input type="range" id="step" min="0" value="0" step="1" aria-label="Assembly step">
+          <p id="step-text" aria-live="polite"></p>
+        </div>
         <canvas id="map" aria-label="Flat image showing where to cut and where pieces overlap"></canvas>
         <div class="sheets" id="sheets"></div>
       </div>
     </section>
   </div>
+  <button type="button" class="chip sources-open" id="sources-open" aria-expanded="false" aria-controls="sources">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Map sources
+  </button>
+  <section class="sources" id="sources" aria-labelledby="sources-title" hidden>
+    <div class="sources-head"><h2 id="sources-title">Maps and where they come from</h2><button type="button" class="chip" id="sources-close">Collapse</button></div>
+    <h3>The ready-made globes, all public domain</h3>
+    <ul>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Land_shallow_topo_2048.jpg" target="_blank" rel="noopener">Earth</a> NASA Blue Marble</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:CGI_Moon_Kit_-_Lroc_color_poles.tif" target="_blank" rel="noopener">Moon</a> NASA Lunar Reconnaissance Orbiter, CGI Moon Kit</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Mars_Viking_MDIM21_ClrMosaic_1km.jpg" target="_blank" rel="noopener">Mars</a> NASA and USGS, Viking colour mosaic</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Mercury_Global_View.jpg" target="_blank" rel="noopener">Mercury</a> NASA MESSENGER</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Cylindrical_Map_of_Venus.jpg" target="_blank" rel="noopener">Venus</a> NASA Magellan radar map, not true colour</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Jupiter_Cylindrical_Map_-_Dec_2000_PIA07782.jpg" target="_blank" rel="noopener">Jupiter</a> NASA Cassini</li>
+    </ul>
+    <h3>Find more</h3>
+    <ul>
+      <li><a href="https://science.nasa.gov/earth/earth-observatory/" target="_blank" rel="noopener">NASA Earth Observatory</a> Earth imagery</li>
+      <li><a href="https://science.nasa.gov/svs/cgi-moon-kit/" target="_blank" rel="noopener">NASA CGI Moon Kit</a> Moon colour and height maps</li>
+      <li><a href="https://astrogeology.usgs.gov/search" target="_blank" rel="noopener">USGS Astrogeology</a> maps of planets and moons</li>
+      <li><a href="https://science.nasa.gov/photojournal/" target="_blank" rel="noopener">NASA Photojournal</a> planetary images</li>
+      <li><a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> public-domain country and terrain data</li>
+      <li><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> planet textures, CC BY 4.0, so credit them</li>
+      <li><a href="https://commons.wikimedia.org/wiki/Category:Maps_with_equirectangular_projection" target="_blank" rel="noopener">Wikimedia Commons</a> 2:1 maps, check each licence</li>
+    </ul>
+  </section>
 </main>
 <dialog id="zoom" aria-label="Page preview">
   <div id="zoom-page"></div>

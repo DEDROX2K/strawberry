@@ -9,7 +9,14 @@
   // A size box, held inside its limits even while it is being typed in
   const num = id => { const el = $(id); return Math.min(+el.max, Math.max(+el.min, (el.value === "" ? +el.defaultValue : +el.value))); };
 
-  let img = null;     // the chosen picture, as a canvas
+  let swatchSets = null;
+  let full = null;    // the chosen picture, as a canvas
+  let img = null;     // the part of it in use
+  let poster = null;  // the same, with text on it
+  let box = null;     // the crop, as fractions of the whole picture
+  let labels = [];    // { text, x, y, size, colour }, placed as fractions of the picture
+  let picked_label = -1;
+  let credit = "";
   let name = "";
   let source = null;  // 2:1 picture that wraps the globe: { canvas, data, frac… }
   let job = null;     // { pages: [draw(ctx)…], paper: [w, h], specs, … }
@@ -19,31 +26,89 @@
 
   /* ---------- loading ---------- */
 
-  const load = (src, label) => {
+  const load = (src, label, from = "") => {
     const el = new Image();
+    const wanted = ++loading;
+    if (from) el.crossOrigin = "anonymous"; // lets the canvas read pictures from another site
     el.onload = () => {
+      if (wanted !== loading) return;
       // Cap very large pictures so browsers don't run out of memory; SVGs may report no size
       const w = el.naturalWidth || 2048, h = el.naturalHeight || 1024;
       const k = Math.min(1, 8192 / Math.max(w, h));
-      img = canvasOf(w * k, h * k);
-      const g = img.getContext("2d");
+      full = canvasOf(w * k, h * k);
+      const g = full.getContext("2d");
       g.fillStyle = "#fff";
-      g.fillRect(0, 0, img.width, img.height);
-      g.drawImage(el, 0, 0, img.width, img.height);
+      g.fillRect(0, 0, full.width, full.height);
+      g.drawImage(el, 0, 0, full.width, full.height);
       name = label;
-      source = null;
-      $("colour").value = average(img);
+      credit = from;
+      labels = [];
+      picked_label = -1;
+      $("pos-x").value = $("pos-y").value = 0;
+      $("pos-size").value = 100;
+      $("colour").value = average(full);
       $("drop-title").textContent = label;
-      $("drop-note").textContent = `${w} × ${h} px` + (is2to1() ? " · 2:1 panorama" : "");
-      update();
+      $("credit").textContent = from;
+      $("edit").hidden = false;
+      listLabels();
+      setCrop(null, `${w} × ${h} px`);
     };
     el.onerror = () => {
-      $("drop-title").textContent = "That file couldn’t be opened";
-      $("drop-note").textContent = "Try a JPG, PNG or WebP (HEIC isn’t supported by most browsers)";
+      if (wanted !== loading) return;
+      $("drop-title").textContent = from ? "That map couldn’t be loaded" : "That file couldn’t be opened";
+      $("drop-note").textContent = from ? "Check your connection and try again" : "Try a JPG, PNG or WebP (HEIC isn’t supported by most browsers)";
     };
     el.src = src;
   };
+  let loading = 0, pixels = "";
   const open = file => file && !busy && load(URL.createObjectURL(file), file.name);
+
+  const setCrop = (next, size) => {
+    box = next;
+    if (size) pixels = size;
+    const b = box || { x: 0, y: 0, w: 1, h: 1 };
+    img = canvasOf(Math.max(1, full.width * b.w), Math.max(1, full.height * b.h));
+    img.getContext("2d").drawImage(full, full.width * b.x, full.height * b.y, img.width, img.height, 0, 0, img.width, img.height);
+    source = null;
+    $("drop-note").textContent = (box ? `Cropped to ${img.width} × ${img.height} px` : pixels) + (is2to1() ? " · 2:1 panorama" : "");
+    $("uncrop").hidden = !box;
+    drawCrop();
+    update();
+  };
+
+  const drawCrop = (b = box) => {
+    const c = $("crop"), k = Math.min(600 / full.width, 400 / full.height);
+    c.width = full.width * k;
+    c.height = full.height * k;
+    const g = c.getContext("2d");
+    g.drawImage(full, 0, 0, c.width, c.height);
+    if (!b) return;
+    g.fillStyle = "rgb(18 18 18 / .6)";
+    g.beginPath();
+    g.rect(0, 0, c.width, c.height);
+    g.rect(b.x * c.width, b.y * c.height, b.w * c.width, b.h * c.height);
+    g.fill("evenodd");
+    g.strokeStyle = "#fff";
+    g.lineWidth = 2;
+    g.strokeRect(b.x * c.width, b.y * c.height, b.w * c.width, b.h * c.height);
+  };
+
+  const READY = [
+    ["Earth", "9/91/Land_shallow_topo_2048.jpg/3840px-Land_shallow_topo_2048.jpg", "NASA Blue Marble, public domain"],
+    ["Moon", "4/4b/CGI_Moon_Kit_-_Lroc_color_poles.tif/lossless-page1-3840px-CGI_Moon_Kit_-_Lroc_color_poles.tif.png", "NASA LRO CGI Moon Kit, public domain"],
+    ["Mars", "1/1f/Mars_Viking_MDIM21_ClrMosaic_1km.jpg/3840px-Mars_Viking_MDIM21_ClrMosaic_1km.jpg", "NASA and USGS Viking mosaic, public domain"],
+    ["Mercury", "0/04/Mercury_Global_View.jpg/3840px-Mercury_Global_View.jpg", "NASA MESSENGER, public domain"],
+    ["Venus", "1/19/Cylindrical_Map_of_Venus.jpg/3840px-Cylindrical_Map_of_Venus.jpg", "NASA Magellan radar, public domain"],
+    ["Jupiter", "/1/1e/Jupiter_Cylindrical_Map_-_Dec_2000_PIA07782.jpg", "NASA Cassini, public domain"]
+  ];
+  const ready = ([world, path, from]) => {
+    if (busy) return;
+    $("drop-title").textContent = `Loading ${world}…`;
+    $("drop-note").textContent = "From Wikimedia Commons";
+    const site = path.startsWith("/") ? "https://upload.wikimedia.org/wikipedia/commons" : "https://thumb.wikimedia.org/wikipedia/commons/thumb/";
+    load(site + path, world, from);
+  };
+
   const is2to1 = () => Math.abs(img.width / img.height - 2) < .05;
 
   const average = c => {
@@ -70,40 +135,110 @@
 
   /* ---------- turning any picture into a 2:1 globe texture ---------- */
 
-  const buildSource = () => {
-    const fit = is2to1() ? "stretch" : picked("fit");
-    const colour = $("colour").value;
-    const key = fit + (fit === "patch" ? colour : "");
-    if (source && source.key === key) return;
-
-    const ar = img.width / img.height;
-    // Share of the circumference and of pole-to-pole height that one copy of the picture covers
+  // What the picture covers: share of the way round and of pole to pole
+  const layout = () => {
+    const fit = is2to1() ? "stretch" : picked("fit"), ar = img.width / img.height;
     let fracW = 1, fracH = 1, tiles = 1;
     if (fit === "patch") {
-      fracW = Math.min(.5, .6 * ar / 2);
+      fracW = Math.min(.5, .6 * ar / 2) * $("pos-size").value / 100;
       fracH = fracW * 2 / ar;
     } else if (fit === "wrap") {
       tiles = Math.max(2, 2 * Math.round(1 / ar)); // even, so the mirrored edges meet
       fracW = 1 / tiles;
     }
-    const W = Math.round(Math.min(8192, Math.max(2048, img.width / fracW)) / 2) * 2, H = W / 2;
+    return { fit, fracW, fracH, tiles };
+  };
+
+  // Mean colour of a horizontal slice
+  const sliceColour = (c, top, height) => {
+    const t = canvasOf(64, 8).getContext("2d");
+    t.drawImage(c, 0, top, c.width, height, 0, 0, 64, 8);
+    const d = t.getImageData(0, 0, 64, 8).data, sum = [0, 0, 0];
+    for (let i = 0; i < d.length; i++) if (i % 4 < 3) sum[i % 4] += d[i];
+    return "#" + sum.map(v => Math.round(v / 512).toString(16).padStart(2, "0")).join("");
+  };
+
+  // Text on a globe: stretch each row more the nearer it is to a pole, so it reads true on the ball
+  const lettering = l => {
+    const h = 200, font = `500 ${h * .72}px "Open Runde", system-ui, sans-serif`;
+    const m = canvasOf(1, 1).getContext("2d");
+    m.font = font;
+    const c = canvasOf(m.measureText(l.text).width + h * .4, h), g = c.getContext("2d");
+    g.font = font;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.lineJoin = "round";
+    g.lineWidth = h * .12;
+    const [r, gr, b] = [1, 3, 5].map(i => parseInt(l.colour.slice(i, i + 2), 16));
+    g.strokeStyle = r * .3 + gr * .6 + b * .1 > 140 ? "#000" : "#fff";
+    g.strokeText(l.text, c.width / 2, h / 2);
+    g.fillStyle = l.colour;
+    g.fillText(l.text, c.width / 2, h / 2);
+    return c;
+  };
+
+  const compose = W => {
+    const { fit, fracW, fracH, tiles } = layout(), H = W / 2;
     const c = canvasOf(W, H), g = c.getContext("2d");
     g.imageSmoothingQuality = "high";
+    const turnBy = $("pos-x").value / 360 * W;
     if (fit === "patch") {
-      g.fillStyle = colour;
+      g.fillStyle = $("colour").value;
       g.fillRect(0, 0, W, H);
-      g.drawImage(img, W * (1 - fracW) / 2, H * (1 - fracH) / 2, W * fracW, H * fracH);
+      const w = W * fracW, hh = H * fracH, y = H * (.5 - $("pos-y").value / 180) - hh / 2;
+      for (const wrap of [-W, 0, W]) g.drawImage(img, (W - w) / 2 + turnBy + wrap, y, w, hh);
     } else {
       const tw = W / tiles;
-      for (let i = 0; i < tiles; i++) {
-        g.save();
-        g.translate((i + i % 2) * tw, 0);
-        g.scale(i % 2 ? -1 : 1, 1);
-        g.drawImage(img, 0, 0, tw, H);
-        g.restore();
+      for (const wrap of [-W, 0, W])
+        for (let i = 0; i < tiles; i++) {
+          g.save();
+          g.translate((i + i % 2) * tw + turnBy + wrap, 0);
+          g.scale(i % 2 ? -1 : 1, 1);
+          g.drawImage(img, 0, 0, tw, H);
+          g.restore();
+        }
+    }
+
+    const poles = picked("poles");
+    if (poles !== "keep") {
+      const band = H / 6; // 30°
+      [[0, 0, band], [H - band, H, H - band]].forEach(([top, pole, start]) => {
+        const colour = poles === "colour" ? $("pole-colour").value : sliceColour(c, pole ? H - band / 2 : 0, band / 2);
+        const fade = g.createLinearGradient(0, start, 0, pole);
+        fade.addColorStop(0, colour + "00");
+        fade.addColorStop(.8, colour);
+        g.fillStyle = fade;
+        g.fillRect(0, top, W, band);
+      });
+    }
+
+    for (const l of labels) {
+      const t = lettering(l), height = l.size / 100 * H, width = t.width * height / t.height, top = l.y * H - height / 2;
+      for (let j = 0; j < height; j++) {
+        const lat = (.5 - (top + j) / H) * Math.PI, w = width / Math.max(.15, Math.cos(lat));
+        for (const wrap of [-W, 0, W]) g.drawImage(t, 0, j / height * t.height, t.width, t.height / height, l.x * W - w / 2 + wrap, top + j, w, 1.5);
       }
     }
-    source = { key, fit, canvas: c, data: g.getImageData(0, 0, W, H).data, fracW, fracH };
+    return c;
+  };
+
+  const flatten = () => {
+    const c = canvasOf(img.width, img.height), g = c.getContext("2d");
+    g.drawImage(img, 0, 0);
+    for (const l of labels) {
+      const t = lettering(l), height = l.size / 100 * c.height, width = t.width * height / t.height;
+      g.drawImage(t, l.x * c.width - width / 2, l.y * c.height - height / 2, width, height);
+    }
+    return c;
+  };
+
+  const buildSource = () => {
+    const { fit, fracW, fracH } = layout();
+    const key = JSON.stringify([fit, fracW, $("colour").value, $("pos-x").value, $("pos-y").value, picked("poles"), $("pole-colour").value, labels]);
+    if (source && source.key === key) return;
+    const W = Math.round(Math.min(8192, Math.max(2048, img.width / fracW)) / 2) * 2;
+    const c = compose(W);
+    source = { key, fit, canvas: c, data: c.getContext("2d").getImageData(0, 0, c.width, c.height).data, fracW, fracH };
     paintBall();
   };
 
@@ -193,8 +328,14 @@
     const lonC = -Math.PI + (i + .5) * 2 * Math.PI / n;
     const half = v => a * Math.max(0, Math.cos(top - v / R));
     const tab = v => Math.min(TAB, half(v));
+    const north = bottom >= 0, south = top <= 0, marked = TAB >= 2;
+    const next = `${i + 2 > n ? 1 : i + 2}${label.replace(/\d+/, "")}`;
+    // Heights of the line-up marks, 45° above and below the equator
+    const notches = marked ? [Math.PI / 4, -Math.PI / 4].filter(l => l < top && l > bottom).map(l => R * (top - l)).filter(v => half(v) > 2 * TAB) : [];
     return {
       w: 2 * a + TAB, h,
+      // Left and right edges at a given height, so tapered pieces can slot together
+      profile: marked && (north || south) ? v => [a - half(v), a + half(v) + tab(v)] : null,
       draw(g, x, y) {
         project(g, x, y, this.w, h, (u, v) => {
           const lat = top - v / R, dx = u - a, hw = half(v);
@@ -202,13 +343,32 @@
           return [lonC + dx / (R * Math.max(.02, Math.cos(lat))), lat];
         });
         const steps = 80, vs = Array.from({ length: steps + 1 }, (_, k) => h * k / steps);
-        const left = vs.map(v => [x + a - half(v), y + v]);
+        const left = vs.filter(v => notches.every(m => Math.abs(v - m) > 1.5)).map(v => [x + a - half(v), y + v]);
+        for (const m of notches) left.push([x + a - half(m - 1.5), y + m - 1.5], [x + a - half(m) + 1.2, y + m], [x + a - half(m + 1.5), y + m + 1.5]);
+        left.sort((p, q) => p[1] - q[1]);
         const edge = vs.map(v => [x + a + half(v), y + v]);
         const outer = vs.map(v => [x + a + half(v) + tab(v), y + v]);
         mark(g, [...left, ...outer.slice().reverse(), left[0]]);
         if (TAB) mark(g, edge, [1.5, 1]);
         if (extra) mark(g, [[x + a - half(h - extra), y + h - extra], [x + a + half(h - extra), y + h - extra]], [1.5, 1]);
-        text(g, label, x + .5, top > 0 && bottom >= 0 ? y + 4 : y + h - 1, 3.5);
+        // The tick on this strip shows through the notch of the strip glued over it
+        for (const m of notches) mark(g, [[x + a + half(m), y + m], [x + a + half(m) + 1.6, y + m]]);
+        if (!marked) return text(g, label, x + .5, north && !south ? y + 4 : y + h - 1, 3.5);
+        // Numbers sit in the glue edge, so they're hidden once the next strip is on
+        const v = h * (north && !south ? .7 : south && !north ? .3 : .42);
+        g.save();
+        g.translate(x + a + half(v) + tab(v) / 2, y + v);
+        g.rotate(Math.atan2(-1, -(half(v + 1) - half(v - 1)) / 2));
+        g.font = '2.2px "Open Runde", system-ui, sans-serif';
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.lineWidth = .6;
+        g.lineJoin = "round";
+        g.strokeStyle = "#fff";
+        g.strokeText(`${label} · glue ${next} here`, 0, 0);
+        g.fillStyle = "#000";
+        g.fillText(`${label} · glue ${next} here`, 0, 0);
+        g.restore();
       }
     };
   };
@@ -233,15 +393,49 @@
     };
   };
 
-  // Fill pages left to right, row by row
+  // Long paper bands for marking up the ball, cut into lengths that fit the page
+  const bands = (title, length, marks, room) => {
+    const join = 8, count = Math.ceil(length / (room - join)), part = length / count;
+    return Array.from({ length: count }, (_, k) => {
+      const start = k * part, tail = k < count - 1 ? join : 0;
+      return {
+        w: 14, h: part + tail,
+        draw(g, x, y) {
+          mark(g, [[x, y], [x + 14, y], [x + 14, y + part + tail], [x, y + part + tail], [x, y]]);
+          if (tail) {
+            mark(g, [[x, y + part], [x + 14, y + part]], [1.5, 1]);
+            text(g, "glue", x + 7, y + part + 5, 2.6, "center");
+          }
+          for (const [at, name] of marks) {
+            if (at < start - .01 || at > start + part + .01) continue;
+            const my = y + at - start;
+            line(g, [[x, my], [x + 5, my]], [], "#000", .4);
+            text(g, name, x + 5.5, Math.min(y + part - .5, Math.max(y + 2.5, my + 1)), 2.6);
+          }
+          g.save();
+          g.translate(x + 12.5, y + part / 2);
+          g.rotate(-Math.PI / 2);
+          text(g, `${title} ${k + 1} of ${count}`, 0, 0, 2.6, "center");
+          g.restore();
+        }
+      };
+    });
+  };
+
+  // Fill pages row by row, sliding each piece left until it nearly touches what's there
   const pack = (items, uw, uh) => {
     const pages = [[]];
-    let x = 0, y = 0, row = 0;
+    let y = 0, row = 0, edge = [];
+    const newRow = () => { y += row + GAP; row = 0; edge = []; };
     for (const it of items) {
-      if (x + it.w > uw) { x = 0; y += row + GAP; row = 0; }
-      if (y + it.h > uh) { x = 0; y = 0; row = 0; pages.push([]); }
+      const shape = it.profile || (() => [0, it.w]);
+      const vs = Array.from({ length: Math.ceil(it.h) + 1 }, (_, k) => Math.min(k, it.h));
+      const place = () => Math.max(0, ...vs.map((v, k) => (edge[k] ?? -GAP) + GAP - shape(v)[0]));
+      let x = place();
+      if (x + it.w > uw) { newRow(); x = 0; }
+      if (y + it.h > uh) { y = 0; row = 0; edge = []; x = 0; pages.push([]); }
       pages[pages.length - 1].push({ it, x: MARGIN + x, y: MARGIN + y });
-      x += it.w + GAP;
+      vs.forEach((v, k) => edge[k] = Math.max(edge[k] ?? -GAP, x + shape(v)[1]));
       row = Math.max(row, it.h);
     }
     return pages;
@@ -286,15 +480,22 @@
       return { error: `Too big for ${paper}. The largest globe on ${paper} is about ${max} cm. Choose a smaller size or bigger paper` };
     }
 
-    const items = [];
+    // With half strips, top and bottom halves alternate so their points slot together
+    const strips = [];
     for (let i = 0; i < n; i++) {
-      if (split) items.push(gore(i, n, R, Math.PI / 2, 0, `${i + 1}N`, tab, tab));
-      else items.push(gore(i, n, R, Math.PI / 2, -Math.PI / 2, `${i + 1}`, 0, tab));
+      if (split) strips.push(gore(i, n, R, Math.PI / 2, 0, `${i + 1}N`, tab, tab), gore(i, n, R, 0, -Math.PI / 2, `${i + 1}S`, 0, tab));
+      else strips.push(gore(i, n, R, Math.PI / 2, -Math.PI / 2, `${i + 1}`, 0, tab));
     }
-    if (split) for (let i = 0; i < n; i++) items.push(gore(i, n, R, 0, -Math.PI / 2, `${i + 1}S`, 0, tab));
-    items.push(cap(1, R), cap(-1, R));
+    const caps = [cap(1, R), cap(-1, R)];
+    const marking = room => {
+      if (!$("bands").checked) return [];
+      const around = 2 * Math.PI * R, pole = Math.PI * R;
+      const equator = Array.from({ length: n }, (_, i) => [i * around / n, `${i + 1}`]);
+      const meridian = [[0, "N"], [R * CAP, "cap"], [pole / 4, "45°"], [pole / 2, "0°"], [pole * 3 / 4, "45°"], [pole - R * CAP, "cap"], [pole, "S"]];
+      return [...bands("Equator", around, equator, room), ...bands("Pole to pole", pole, meridian, room)];
+    };
 
-    const best = options.map(size => ({ size, sheets: pack(items, size[0] - 2 * MARGIN, size[1] - 2 * MARGIN) }))
+    const best = options.map(size => ({ size, sheets: pack([...strips, ...caps, ...marking(size[1] - 2 * MARGIN)], size[0] - 2 * MARGIN, size[1] - 2 * MARGIN) }))
       .sort((a, b) => a.sheets.length - b.sheets.length)[0];
     // Centre what's on each sheet so the blank paper is shared evenly
     for (const sheet of best.sheets) {
@@ -311,14 +512,17 @@
       ["Scale", "100% or “Actual size”, never “Fit to page”"],
       ["Sides", "One side, in colour"],
       ["Paper type", "Matte, about 90 to 120 gsm, bends round a ball best"],
-      ["Pieces", `${split ? n * 2 + " half strips" : n + " strips"} and 2 pole caps`],
+      ["Pieces", `${split ? n * 2 + " half strips" : n + " strips"}, 2 pole caps${$("bands").checked ? " and marking bands" : ""}`],
       ["Each strip", `${(2 * Math.PI * R / n / 10).toFixed(1)} cm wide, ${((split ? quarter : 2 * quarter) / 10).toFixed(1)} cm long`],
       ["Overlap", tab ? `${tab} mm glue edge on the right of each strip` : "None, strips meet edge to edge"],
-      ["Ball", `${D / 10} cm across, ${around} cm around`]
+      ["Ball", `${D / 10} cm across, ${around} cm around`],
+      ...(credit ? [["Map", credit]] : []),
+      ...(tab >= 2 ? [["Line-up marks", "Cut the small V notches. Each sits over a tick on the strip below"]] : [])
     ];
     const plan = { kind: "globe", paper: best.size, coverPaper: PAPER[paper], D, n, tab, split, specs, mapSize: () => [2, 1] };
     const steps = [
-      `Find a ball ${around} cm around. Draw its equator and mark ${n} equal points on it`,
+      $("bands").checked ? `Find a ball ${around} cm around. Wrap the equator band round it and copy its ${n} numbers, then use the pole to pole band to mark both poles`
+        : `Find a ball ${around} cm around. Draw its equator and mark ${n} equal points on it`,
       tab ? "Cut along the outer lines. The dashed line is where the next strip’s edge sits" : "Cut along the outlines",
       split ? "Glue the top halves (1N, 2N…) in order, moving east, then each S half under its N half"
         : `Glue strip 1 with its middle on the equator, then strip 2${tab ? " over its glue edge" : " against it"}, and carry on in order`,
@@ -330,6 +534,19 @@
         footer(g, best.size, `Page ${i + 2} of ${total} · ${paper} · Print at 100%`);
       })];
     plan.summary = `${total} ${paper} pages`;
+
+    // One page with strip 1, to check the fit before printing the rest
+    const sample = strips.slice(0, split ? 2 : 1);
+    plan.test = {
+      paper: best.size, coverPaper: best.size,
+      pages: [g => {
+        const placed = pack(sample, best.size[0] - 2 * MARGIN, best.size[1] - 2 * MARGIN);
+        placed[0].forEach(p => p.it.draw(g, p.x, p.y));
+        const x = Math.max(...placed[0].map(p => p.x + p.it.w)) + 8, room = best.size[0] - x - MARGIN;
+        if (room > 35) paragraph(g, `Test strip for a ${D / 10} cm globe. Cut it out and hold it on your ball: it should run from ${split ? "the pole to the equator" : "pole to pole"} and be 1/${n} of the way round at its widest.`, x, 20, room);
+        footer(g, best.size, "Test strip · Print at 100%");
+      }]
+    };
     return plan;
   };
 
@@ -364,6 +581,7 @@
       ["Sides", "One side, in colour"],
       ["Finished size", `${cm(W)} × ${cm(H)} cm${trimmed ? `, ${trimmed}% of the picture trimmed` : ""}`],
       ["Layout", `${t.cols} across × ${t.rows} down`],
+      ...(credit ? [["Map", credit]] : []),
       ["Overlap", ov ? `${ov} mm between neighbouring pages` : "None, pages meet edge to edge"]
     ];
     const plan = { kind: "poster", paper: t.size, coverPaper: PAPER[paper], W, H, k, sx, sy, ov, grid: t, specs, mapSize: () => [W, H] };
@@ -380,7 +598,7 @@
         plan.pages.push(g => {
           const x0 = c * (t.uw - ov), y0 = r * (t.uh - ov);
           const w = Math.min(t.uw, W - x0), h = Math.min(t.uh, H - y0);
-          g.drawImage(img, sx + x0 / k, sy + y0 / k, w / k, h / k, MARGIN, MARGIN, w, h);
+          g.drawImage(poster, sx + x0 / k, sy + y0 / k, w / k, h / k, MARGIN, MARGIN, w, h);
           const L = MARGIN, T = MARGIN, Rt = MARGIN + w, B = MARGIN + h;
           [[L, T, -1, -1], [Rt, T, 1, -1], [L, B, -1, 1], [Rt, B, 1, 1]].forEach(([x, y, dx, dy]) => {
             line(g, [[x + dx, y], [x + dx * 3.5, y]]);
@@ -456,7 +674,7 @@
       }
     } else {
       const { W, H, k, sx, sy, ov, grid: t } = plan, p = cw / W;
-      g.drawImage(img, sx, sy, W / k, H / k, 0, 0, cw, ch);
+      g.drawImage(poster, sx, sy, W / k, H / k, 0, 0, cw, ch);
       const xs = Array.from({ length: t.cols }, (_, c) => c * (t.uw - ov) * p);
       const ys = Array.from({ length: t.rows }, (_, r) => r * (t.uh - ov) * p);
       if (show.overlap && ov) {
@@ -507,6 +725,7 @@
     globe: {
       ball: "Drag to turn. Solid lines are where strips meet, pink is where one strip is glued over the next",
       map: "Your picture laid flat. Solid lines: cut and join. Dashed lines: edge of the pole caps. Pink: glued underneath the next strip",
+      build: "Watch the pieces go on in order. Drag to turn the ball",
       pages: "Exactly what prints. Cut on the solid outlines, stick the next strip’s edge on the dashed line. Click a page to enlarge"
     },
     poster: {
@@ -523,14 +742,21 @@
       view = "map";
       document.querySelector('input[name="view"][value="map"]').checked = true;
     }
-    $("ball").hidden = view !== "ball" || !gl;
+    if (mode === "poster" && view === "build") {
+      view = "map";
+      document.querySelector('input[name="view"][value="map"]').checked = true;
+    }
+    stop();
+    $("ball").hidden = (view !== "ball" && view !== "build") || !gl;
+    $("player").hidden = view !== "build";
     $("map").hidden = view !== "map";
     $("sheets").hidden = view !== "pages";
-    $("layers").hidden = view === "pages";
+    $("layers").hidden = view === "pages" || view === "build";
     $("show-numbers").parentElement.hidden = view === "ball";
     $("legend").textContent = LEGEND[mode][view];
     if (!job) return;
     if (view === "ball") spin();
+    if (view === "build") go(+$("step").value);
     if (view === "map") {
       const c = $("map"), [w, h] = job.mapSize(), k = 1400 / Math.max(w, h);
       c.width = w * k;
@@ -541,6 +767,22 @@
     if (view === "pages" && !$("sheets").childElementCount) thumbnails();
   };
 
+  // Ink used, counted in solid black pages, from a small render of every sheet
+  let ink = 0;
+  const measureInk = plan => plan.pages.reduce((sum, _, i) => {
+    const c = renderPage(plan, i, 10), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    let used = 0;
+    for (let k = 0; k < d.length; k += 4) used += 765 - d[k] - d[k + 1] - d[k + 2];
+    return sum + used / (765 * d.length / 4);
+  }, 0);
+
+  const showCost = () => {
+    if (!job) return;
+    const sheets = job.pages.length, paper = +$("price-paper").value, per = +$("price-ink").value;
+    const total = sheets * paper + ink * per;
+    $("cost").textContent = `${sheets} sheets, ink for about ${ink.toFixed(1)} solid pages` + (total ? `. Cost about ${total.toFixed(2)}` : "");
+  };
+
   let timer, turn = 0, made = 0;
   const thumbnails = async () => {
     const mine = turn, plan = job;
@@ -549,7 +791,7 @@
     for (let i = 0; i < plan.pages.length; i++) {
       await new Promise(requestAnimationFrame);
       if (mine !== turn) return;
-      const b = Object.assign(document.createElement("button"), { type: "button", title: `Enlarge page ${i + 1}` });
+      const b = Object.assign(document.createElement("button"), { type: "button", ariaLabel: `Enlarge page ${i + 1}` });
       b.append(renderPage(plan, i, 45), `Page ${i + 1}`);
       b.addEventListener("click", () => zoom(i));
       $("sheets").append(b);
@@ -566,15 +808,75 @@
     if (!$("zoom").open) $("zoom").showModal();
   };
 
+  // Assembly: step 0 is the bare, marked ball; each step after adds one piece
+  const pieces = () => job.n * (job.split ? 2 : 1) + 2;
+  let built = 0, frame = 0;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    $("play").textContent = "Play";
+  };
+  const stepText = k => {
+    const { n, split } = job, strips = n * (split ? 2 : 1);
+    if (k === 0) return `Mark the ball: the equator, ${n} points round it and both poles`;
+    if (k > strips + 1) return "South cap on. Your globe is finished";
+    if (k === strips + 1) return "Add the north cap, its mark towards strip 1";
+    if (!split) return k === 1 ? "Glue strip 1, its middle on the equator" : `Glue strip ${k} over the glue edge of strip ${k - 1}`;
+    return k <= n ? `Glue ${k}N from the equator up to the north pole` : `Glue ${k - n}S under ${k - n}N, down to the south pole`;
+  };
+  // Turn the ball to face the piece being glued
+  const face = k => {
+    const { n, split } = job, strips = n * (split ? 2 : 1), i = (Math.max(1, k) - 1) % n;
+    if (k > strips) return [yaw, k === strips + 1 ? 1.1 : -1.1];
+    return [-Math.PI + (i + .5) * 2 * Math.PI / n, split ? (k <= n ? .5 : -.5) : .25];
+  };
+  const caption = k => {
+    $("step").max = pieces();
+    $("step").value = k;
+    $("step-text").textContent = `Step ${k} of ${pieces()}. ${stepText(k)}`;
+  };
+  const go = k => {
+    if (!job) return;
+    built = Math.max(0, Math.min(pieces(), k));
+    [yaw, pitch] = face(built);
+    caption(built);
+    spin();
+  };
+  const play = () => {
+    if (frame) return stop();
+    if (!job) return;
+    if (built >= pieces()) built = 0;
+    built = Math.floor(built);
+    $("play").textContent = "Pause";
+    let last = performance.now();
+    const tick = now => {
+      const before = built;
+      built = Math.min(pieces(), built + (now - last) / 1100);
+      last = now;
+      const k = Math.ceil(built), [ty, tp] = face(k), turnTo = Math.atan2(Math.sin(ty - yaw), Math.cos(ty - yaw));
+      yaw += turnTo * .12;
+      pitch += (tp - pitch) * .12;
+      if (Math.ceil(before) !== k) caption(k);
+      spin();
+      if (built >= pieces()) return stop();
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+  };
+
   const update = () => {
     clearTimeout(timer);
-    $("download").disabled = true;
+    stop();
+    $("download").disabled = $("test").disabled = true;
     const mode = picked("mode");
     const odd = img && !is2to1();
     document.querySelectorAll("[data-mode]").forEach(el => el.hidden = el.dataset.mode !== mode);
     $("fit-set").hidden = mode !== "globe" || !odd;
     $("colour-row").hidden = picked("fit") !== "patch";
     $("fit-note").textContent = { patch: "The picture sits on the front, with plain colour around it", wrap: "The picture is mirrored and repeated around the globe", stretch: "The picture fills the whole globe and will look distorted" }[picked("fit")];
+    document.querySelectorAll(".patch-only").forEach(el => el.hidden = !odd || picked("fit") !== "patch");
+    $("pole-row").hidden = picked("poles") !== "colour";
+    paintSwatches();
     $("empty").hidden = !!img;
     $("preview").hidden = !img;
     if (!img) return;
@@ -584,6 +886,7 @@
     timer = setTimeout(() => {
       if (mine !== turn) return;
       if (mode === "globe") buildSource();
+      else poster = flatten();
       const plan = mode === "globe" ? planGlobe() : planPoster();
       job = plan.error ? null : plan;
       $("summary").textContent = plan.error || "";
@@ -601,14 +904,16 @@
       $("verdict").classList.toggle("warn", q.dpi < 150);
       $("download").textContent = `Download PDF, ${job.summary}`;
       $("download").disabled = false;
+      $("test").disabled = false;
       show();
+      $("cost").textContent = "Working out ink…";
+      setTimeout(() => { if (mine !== turn) return; ink = measureInk(job); showCost(); }, 50);
     }, 200);
   };
 
   /* ---------- PDF: one full-page JPEG per sheet ---------- */
 
-  const makePdf = async progress => {
-    const current = job;
+  const makePdf = async (current, progress) => {
     const enc = new TextEncoder(), parts = [], offsets = [];
     let size = 0;
     const put = x => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); size += b.length ?? b.size; };
@@ -641,13 +946,13 @@
     return new Blob(parts, { type: "application/pdf" });
   };
 
-  const download = async () => {
-    const button = $("download"), mode = picked("mode"), label = button.textContent;
+  const download = async (plan, button, suffix) => {
+    const mode = picked("mode"), label = button.textContent;
     const lock = on => { busy = on; [$("controls"), document.querySelector(".modes")].forEach(el => el.inert = on); };
     lock(true);
     try {
-      const blob = await makePdf((i, n) => button.textContent = `Making page ${i} of ${n}…`);
-      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `${name.replace(/\.\w+$/, "")}-${mode}.pdf` });
+      const blob = await makePdf(plan, (i, n) => button.textContent = `Making page ${i} of ${n}…`);
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `${name.replace(/\.\w+$/, "")}-${suffix || mode}.pdf` });
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     } catch (e) {
@@ -666,7 +971,7 @@
     const program = gl.createProgram();
     [[gl.VERTEX_SHADER, "attribute vec2 p; varying vec2 v; void main() { v = p * 1.04; gl_Position = vec4(p, 0., 1.); }"],
      [gl.FRAGMENT_SHADER, `precision highp float;
-      varying vec2 v; uniform sampler2D map; uniform float yaw, pitch, gores, cuts, over, lap, split;
+      varying vec2 v; uniform sampler2D map; uniform float yaw, pitch, gores, cuts, over, lap, split, built;
       const float PI = 3.14159265;
       void main() {
         float d = dot(v, v);
@@ -686,6 +991,16 @@
         if (cuts > .5) {
           if (line < .009) c = vec3(0.);
           if (line < .004) c = vec3(1.);
+        }
+        if (built >= 0.) {
+          float i = floor(u * gores), south = step(lat, 0.);
+          float index = abs(lat) < edge ? i + split * south * gores : (1. + split) * gores + south;
+          float placed = clamp(built - index, 0., 1.);
+          bool on = abs(lat) < edge ? placed > 0. && abs(lat) <= placed * edge : placed > .3;
+          if (!on) {
+            c = vec3(.87, .83, .76);
+            if (min(seam, abs(lat)) < .006) c = vec3(.55, .5, .43);
+          } else if (placed < 1.) c = mix(c, vec3(1.), .2);
         }
         float light = .65 + .35 * max(0., dot(n, normalize(vec3(-.5, .6, .7))));
         gl_FragColor = vec4(c * light, 1.);
@@ -714,8 +1029,10 @@
     gl.uniform1f(uniform("pitch"), pitch);
     gl.uniform1f(uniform("gores"), +picked("gores"));
     const l = layers();
-    gl.uniform1f(uniform("cuts"), +l.cuts);
-    gl.uniform1f(uniform("over"), +l.overlap);
+    const building = !$("player").hidden;
+    gl.uniform1f(uniform("built"), building ? built : -1);
+    gl.uniform1f(uniform("cuts"), +(l.cuts && !building));
+    gl.uniform1f(uniform("over"), +(l.overlap && !building));
     gl.uniform1f(uniform("lap"), num("tab") / (num("diameter") * 5));
     gl.uniform1f(uniform("split"), +!!(job && job.split));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -729,7 +1046,7 @@
   };
 
   let held = null;
-  ball.addEventListener("pointerdown", e => { held = [e.clientX, e.clientY]; ball.setPointerCapture(e.pointerId); });
+  ball.addEventListener("pointerdown", e => { stop(); held = [e.clientX, e.clientY]; ball.setPointerCapture(e.pointerId); });
   ball.addEventListener("pointermove", e => {
     if (!held) return;
     yaw -= (e.clientX - held[0]) * .01;
@@ -748,7 +1065,7 @@
   addEventListener("dragleave", e => { if (!e.relatedTarget) $("drop").classList.remove("over"); });
   addEventListener("drop", e => { e.preventDefault(); $("drop").classList.remove("over"); open(e.dataTransfer.files[0]); });
   $("file").addEventListener("click", e => e.target.value = ""); // so the same file can be picked again
-  $("controls").addEventListener("input", e => { if (e.target.id !== "file") update(); });
+  $("controls").addEventListener("input", e => { if (!["file", "label-text", "step"].includes(e.target.id) && !e.target.classList.contains("price")) update(); });
   document.querySelector(".modes").addEventListener("input", update);
   $("views").addEventListener("input", show);
   $("layers").addEventListener("input", show);
@@ -768,6 +1085,231 @@
     el.value = num(el.id);
     update();
   }));
-  $("download").addEventListener("click", download);
+  $("download").addEventListener("click", e => download(job, e.currentTarget));
+  $("test").addEventListener("click", e => download(job.test, e.currentTarget, "test-strip"));
+  for (const id of ["price-paper", "price-ink"]) {
+    const el = $(id);
+    try { el.value = localStorage.getItem(id) || ""; } catch {}
+    el.addEventListener("input", () => { try { localStorage.setItem(id, el.value); } catch {} showCost(); });
+  }
+  /* ---------- controls of our own, in place of the browser's ---------- */
+  document.querySelector(".fold-button").addEventListener("click", e => {
+    const body = $("edit-body");
+    body.hidden = !body.hidden;
+    e.currentTarget.setAttribute("aria-expanded", !body.hidden);
+  });
+  const showSources = open => {
+    $("sources").hidden = !open;
+    $("sources-open").hidden = open;
+    $("sources-open").setAttribute("aria-expanded", open);
+    $(open ? "sources-close" : "sources-open").focus({ preventScroll: true });
+    if (open) $("sources").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
+  $("sources-open").addEventListener("click", () => showSources(true));
+  $("sources-close").addEventListener("click", () => showSources(false));
+
+  // Colour: swatches and a hex box instead of the system colour picker
+  const SWATCHES = ["#ffffff", "#121212", "#ffe000", "#ff9d02", "#e6007e", "#3381ff", "#1f9d57", "#888888"];
+  swatchSets = [...document.querySelectorAll(".swatches")].map(row => {
+    const input = $(row.dataset.for), list = document.createElement("div");
+    list.className = "swatch-list";
+    const choose = v => {
+      input.value = v;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      paintSwatches();
+    };
+    const buttons = SWATCHES.map(v => {
+      const b = Object.assign(document.createElement("button"), { type: "button", ariaLabel: v });
+      b.style.background = v;
+      b.addEventListener("click", () => choose(v));
+      return b;
+    });
+    const hex = Object.assign(document.createElement("input"), { type: "text", maxLength: 7, spellcheck: false, ariaLabel: "Colour code", className: "hex" });
+    hex.addEventListener("input", e => {
+      e.stopPropagation();
+      const v = "#" + hex.value.replace(/^#/, "");
+      if (/^#[0-9a-f]{6}$/i.test(v)) choose(v.toLowerCase());
+    });
+    list.append(...buttons, hex);
+    row.append(list);
+    return () => {
+      buttons.forEach((b, i) => b.setAttribute("aria-pressed", SWATCHES[i] === input.value));
+      if (document.activeElement !== hex) hex.value = input.value;
+    };
+  });
+  function paintSwatches() { if (swatchSets) swatchSets.forEach(paint => paint()); }
+
+  // Numbers: drag the unit sideways to change the value, as in design tools
+  document.querySelectorAll(".unit").forEach(unit => {
+    const input = unit.parentElement.querySelector("input");
+    let start = null;
+    unit.addEventListener("pointerdown", e => { e.preventDefault(); start = [e.clientX, +input.value]; unit.setPointerCapture(e.pointerId); });
+    unit.addEventListener("pointermove", e => {
+      if (!start) return;
+      const step = +input.step || 1, v = start[1] + Math.round((e.clientX - start[0]) / 6) * step;
+      input.value = Math.min(+input.max, Math.max(+input.min, v));
+      update();
+    });
+    ["pointerup", "pointercancel"].forEach(t => unit.addEventListener(t, () => start = null));
+  });
+
+  // The page's scrollbar, the same as the homepage's. Touch screens keep theirs, which stays out of the way
+  if (matchMedia("(pointer: fine)").matches) {
+    const root = document.documentElement;
+    root.classList.add("own-scroll");
+    const bar = document.body.appendChild(Object.assign(document.createElement("div"), { className: "scrollbar" }));
+    bar.setAttribute("aria-hidden", "true");
+    const thumb = bar.appendChild(document.createElement("i"));
+    let grab = null;
+    const size = () => {
+      const track = innerHeight - 8, page = root.scrollHeight, height = Math.max(40, track * innerHeight / page);
+      return { height, room: track - height, scroll: page - innerHeight };
+    };
+    const place = () => {
+      const { height, room, scroll } = size();
+      bar.hidden = scroll <= 0;
+      thumb.style.height = height + "px";
+      thumb.style.translate = `0 ${scroll > 0 ? room * scrollY / scroll : 0}px`;
+    };
+    addEventListener("scroll", place, { passive: true });
+    addEventListener("resize", place);
+    new ResizeObserver(place).observe(document.body);
+    bar.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      const { height, room, scroll } = size();
+      const top = e.target === thumb ? scrollY : (e.clientY - 4 - height / 2) * scroll / room;
+      scrollTo(0, top);
+      grab = { y: e.clientY, top };
+      bar.setPointerCapture(e.pointerId);
+      bar.classList.add("held");
+    });
+    bar.addEventListener("pointermove", e => {
+      if (!grab) return;
+      const { room, scroll } = size();
+      scrollTo(0, grab.top + (e.clientY - grab.y) * scroll / room);
+    });
+    ["pointerup", "pointercancel"].forEach(t => bar.addEventListener(t, () => { grab = null; bar.classList.remove("held"); }));
+  }
+
+  $("ready").append(...READY.map(r => {
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: r[0] });
+    b.addEventListener("click", () => ready(r));
+    return b;
+  }));
+
+  $("play").addEventListener("click", play);
+  $("back").addEventListener("click", () => { stop(); go(Math.ceil(built) - 1); });
+  $("forward").addEventListener("click", () => { stop(); go(Math.floor(built) + 1); });
+  $("step").addEventListener("input", e => { stop(); go(+e.target.value); });
+
+  // Pointer position as fractions of an element
+  const within = (el, e) => {
+    const r = el.getBoundingClientRect();
+    return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
+  };
+
+  const cropper = $("crop");
+  let from = null, drawn = null;
+  cropper.addEventListener("pointerdown", e => { from = within(cropper, e); drawn = null; cropper.setPointerCapture(e.pointerId); });
+  cropper.addEventListener("pointermove", e => {
+    if (!from) return;
+    const [x, y] = within(cropper, e);
+    drawn = { x: Math.min(x, from[0]), y: Math.min(y, from[1]), w: Math.abs(x - from[0]), h: Math.abs(y - from[1]) };
+    drawCrop(drawn);
+  });
+  cropper.addEventListener("pointerup", () => {
+    from = null;
+    if (drawn && drawn.w > .05 && drawn.h > .05) setCrop(drawn);
+    else drawCrop();
+  });
+  cropper.addEventListener("pointercancel", () => { from = null; drawCrop(); });
+  $("uncrop").addEventListener("click", () => setCrop(null));
+
+  const listLabels = () => {
+    $("labels").replaceChildren(...labels.map((l, i) => {
+      const li = document.createElement("li");
+      const choose = Object.assign(document.createElement("button"), { type: "button", textContent: l.text });
+      choose.setAttribute("aria-pressed", i === picked_label);
+      choose.addEventListener("click", () => { picked_label = i; listLabels(); });
+      const remove = Object.assign(document.createElement("button"), { type: "button", textContent: "Remove", className: "link" });
+      remove.addEventListener("click", () => { labels.splice(i, 1); picked_label = labels.length - 1; listLabels(); update(); });
+      li.append(choose, remove);
+      return li;
+    }));
+    const l = labels[picked_label];
+    $("label-style").hidden = !l;
+    if (l) {
+      $("label-size").value = l.size;
+      $("label-colour").value = l.colour;
+    }
+  };
+  const addLabel = () => {
+    const str = $("label-text").value.trim();
+    if (!str || !img) return;
+    labels.push({ text: str, x: .5, y: Math.min(.8, .27 + labels.length * .1), size: 6, colour: "#ffffff" });
+    picked_label = labels.length - 1;
+    $("label-text").value = "";
+    listLabels();
+    update();
+  };
+  $("label-add").addEventListener("click", addLabel);
+  $("label-text").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addLabel(); } });
+  for (const [id, key] of [["label-size", "size"], ["label-colour", "colour"]])
+    $(id).addEventListener("input", e => { if (labels[picked_label]) labels[picked_label][key] = key === "size" ? +e.target.value : e.target.value; });
+
+  // Drag text, or the picture itself, on the flat view
+  const map = $("map");
+  let drag = null, pending = 0;
+  const preview = () => {
+    pending = 0;
+    if (!job) return;
+    const g = map.getContext("2d");
+    if (job.kind === "poster") {
+      poster = flatten();
+      return drawMap(g, map.width, map.height, job, layers());
+    }
+    const kept = source;
+    source = { ...kept, canvas: compose(1400) };
+    drawMap(g, map.width, map.height, job, layers());
+    source = kept;
+  };
+  const spot = e => {
+    let [x, y] = within(map, e);
+    if (job.kind === "poster") {
+      x = (job.sx + x * job.W / job.k) / img.width;
+      y = (job.sy + y * job.H / job.k) / img.height;
+    }
+    return [x, y];
+  };
+  map.addEventListener("pointerdown", e => {
+    if (!job) return;
+    const [x, y] = spot(e), ratio = job.kind === "poster" ? img.width / img.height : 2;
+    const hit = labels.findLastIndex(l => Math.abs(y - l.y) < l.size / 100 && Math.abs(x - l.x) < l.text.length * l.size / 100 * .35 / ratio + .02);
+    if (hit >= 0) {
+      picked_label = hit;
+      listLabels();
+      drag = { label: labels[hit], dx: labels[hit].x - x, dy: labels[hit].y - y };
+    } else if (job.kind === "globe") drag = { x, y, turn: +$("pos-x").value, lift: +$("pos-y").value };
+    else return;
+    map.setPointerCapture(e.pointerId);
+  });
+  map.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const [x, y] = spot(e);
+    if (drag.label) {
+      drag.label.x = x + drag.dx;
+      drag.label.y = y + drag.dy;
+    } else {
+      $("pos-x").value = ((drag.turn + (x - drag.x) * 360 + 540) % 360) - 180;
+      if (layout().fit === "patch") $("pos-y").value = drag.lift - (y - drag.y) * 180;
+    }
+    pending ||= requestAnimationFrame(preview);
+  });
+  ["pointerup", "pointercancel"].forEach(t => map.addEventListener(t, () => {
+    if (!drag) return;
+    drag = null;
+    update();
+  }));
+
   update();
 })();
