@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Globe maker — Straw+Berry</title>
+<meta name="description" content="Turn an image into a paper globe cutout or a wall poster you can print at home.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="assets/icon.png" type="image/png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/open-runde@5/latin-400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/open-runde@5/latin-500.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="globe.css">
+</head>
+<body>
+<main class="maker">
+  <a class="pill" href="index.html">Back to Straw+Berry</a>
+  <h1>Globe maker</h1>
+  <p class="lead">Drop in an image, pick a size, print, cut and glue. Your image never leaves this device</p>
+
+  <fieldset class="seg modes">
+    <legend class="sr">What to make</legend>
+    <label><input type="radio" name="mode" value="globe" checked><span>Make a globe</span></label>
+    <label><input type="radio" name="mode" value="poster"><span>Make a poster</span></label>
+  </fieldset>
+
+  <div class="bench">
+    <form id="controls" onsubmit="return false">
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept="image/*">
+        <b id="drop-title">Drop an image here</b>
+        <span id="drop-note">or click to choose one</span>
+      </label>
+      <button type="button" class="link" id="sample">Try a sample map</button>
+
+      <fieldset class="seg" id="fit-set" data-mode="globe" hidden>
+        <legend>This image isn’t 2:1, so how should it cover the globe?</legend>
+        <label><input type="radio" name="fit" value="patch" checked><span>Patch</span></label>
+        <label><input type="radio" name="fit" value="wrap"><span>Wrap</span></label>
+        <label><input type="radio" name="fit" value="stretch"><span>Stretch</span></label>
+        <p class="hint" id="fit-note"></p>
+        <label class="colour" id="colour-row">Background <input type="color" id="colour" value="#888888"></label>
+      </fieldset>
+
+      <div data-mode="globe">
+        <label class="num">Globe diameter <span><input type="number" id="diameter" value="15" min="4" max="60" step="0.5"> cm</span></label>
+        <div class="presets" data-for="diameter"><button type="button" value="10">Small 10</button><button type="button" value="15">Desk 15</button><button type="button" value="30">Classroom 30</button></div>
+        <fieldset class="seg">
+          <legend>Strips around the globe</legend>
+          <label><input type="radio" name="gores" value="12" checked><span>12</span></label>
+          <label><input type="radio" name="gores" value="18"><span>18</span></label>
+          <label><input type="radio" name="gores" value="24"><span>24</span></label>
+        </fieldset>
+        <label class="num">Glue overlap <span><input type="number" id="tab" value="3" min="0" max="8" step="0.5"> mm</span></label>
+      </div>
+
+      <div data-mode="poster" hidden>
+        <label class="num">Poster width <span><input type="number" id="width" value="60" min="10" max="300" step="1"> cm</span></label>
+        <div class="presets" data-for="width"><button type="button" value="40">40</button><button type="button" value="60">60</button><button type="button" value="100">100</button></div>
+        <label class="num">Page overlap <span><input type="number" id="overlap" value="10" min="0" max="30" step="1"> mm</span></label>
+        <fieldset class="seg">
+          <legend>Sheets</legend>
+          <label><input type="radio" name="size" value="exact" checked><span>Exact width</span></label>
+          <label><input type="radio" name="size" value="fill"><span>Fill every sheet</span></label>
+          <p class="hint">Filling leaves no blank paper, makes the poster a little bigger and trims the picture’s edges</p>
+        </fieldset>
+      </div>
+
+      <fieldset class="seg">
+        <legend>Paper</legend>
+        <label><input type="radio" name="paper" value="A5"><span>A5</span></label>
+        <label><input type="radio" name="paper" value="A4" checked><span>A4</span></label>
+        <label><input type="radio" name="paper" value="A3"><span>A3</span></label>
+      </fieldset>
+
+      <p class="verdict" id="verdict" role="status"></p>
+      <p class="summary" id="summary" role="status"></p>
+      <div class="print" id="print" hidden>
+        <h2>Print settings</h2>
+        <dl id="specs"></dl>
+      </div>
+      <button type="button" class="pill primary" id="download" disabled>Download PDF</button>
+    </form>
+
+    <section class="view" aria-label="Preview">
+      <p class="empty" id="empty">Your preview appears here</p>
+      <div id="preview" hidden>
+        <div class="viewbar">
+          <fieldset class="seg" id="views">
+            <legend class="sr">Preview</legend>
+            <label data-mode="globe"><input type="radio" name="view" value="ball" checked><span>3D globe</span></label>
+            <label><input type="radio" name="view" value="map"><span>Cuts and stitching</span></label>
+            <label><input type="radio" name="view" value="pages"><span>Print pages</span></label>
+          </fieldset>
+          <fieldset class="checks" id="layers">
+            <legend class="sr">Show on the preview</legend>
+            <label><input type="checkbox" id="show-cuts" checked><i class="key cut"></i>Cut lines</label>
+            <label><input type="checkbox" id="show-overlap" checked><i class="key lap"></i>Overlap</label>
+            <label><input type="checkbox" id="show-numbers" checked><i class="key no">1</i>Numbers</label>
+          </fieldset>
+        </div>
+        <p class="hint" id="legend"></p>
+        <canvas id="ball" width="800" height="800" aria-label="3D preview of the globe. Drag to turn it"></canvas>
+        <canvas id="map" aria-label="Flat image showing where to cut and where pieces overlap"></canvas>
+        <div class="sheets" id="sheets"></div>
+      </div>
+    </section>
+  </div>
+</main>
+<dialog id="zoom" aria-label="Page preview">
+  <div id="zoom-page"></div>
+  <div class="zoom-bar">
+    <button type="button" class="pill" id="prev">Previous</button>
+    <span id="zoom-label"></span>
+    <button type="button" class="pill" id="next">Next</button>
+    <button type="button" class="pill" id="close">Close</button>
+  </div>
+</dialog>
+<script src="globe.js"></script>
+</body>
+</html>
