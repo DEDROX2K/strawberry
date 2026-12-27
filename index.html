@@ -7,15 +7,14 @@
 <meta name="description" content="Straw+Berry is a two-person design studio: brand identity, product design, content and motion.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/open-runde@5/latin-400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/open-runde@5/latin-500.css">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="top wrap">
-  <a class="pill primary" data-book>Book a call</a>
-  <a class="mini faces" href="#top" aria-label="Back to top"></a>
+  <a class="pill primary" data-book>Book a call <i class="icon" style="--icon:url(assets/icons/arrow-up-right.svg)" aria-hidden="true"></i></a>
+  <span class="mini faces" aria-hidden="true"></span>
   <nav aria-label="Main">
     <a class="pill" href="#work">Work</a>
     <a class="pill" href="#services">Services</a>
@@ -24,9 +23,11 @@
   </nav>
 </header>
 
+<a class="flyer faces big" href="#top" aria-label="Back to top"></a>
+
 <main id="top">
   <section class="hero">
-    <div class="faces big"></div>
+    <div class="faces big spot" aria-hidden="true"></div>
     <h1>Straw+Berry</h1>
     <p>Brand identity, product design,<br>content and motion</p>
   </section>
@@ -37,9 +38,9 @@
 
   <section id="services" class="services wrap" aria-label="What we do">
     <div class="list">
-      <button type="button" aria-pressed="true"><b>Visual identity.</b> Brand concepts, logo design, layout, iconography, illustration direction, guidelines and tooling</button>
-      <button type="button" aria-pressed="false"><b>Digital.</b> Web and app design, UX and UI, information architecture, dashboards, front-end development, web animation</button>
-      <button type="button" aria-pressed="false"><b>Content and motion.</b> AI imagery direction, creative pipelines, product visualisation, XR and interactive spaces, games</button>
+      <button type="button" aria-pressed="true"><i class="icon" style="--icon:url(assets/icons/palette.svg)" aria-hidden="true"></i><b>Visual identity.</b> Brand concepts, logo design, layout, iconography, illustration direction, guidelines and tooling</button>
+      <button type="button" aria-pressed="false"><i class="icon" style="--icon:url(assets/icons/desktop.svg)" aria-hidden="true"></i><b>Digital.</b> Web and app design, UX and UI, information architecture, dashboards, front-end development, web animation</button>
+      <button type="button" aria-pressed="false"><i class="icon" style="--icon:url(assets/icons/film.svg)" aria-hidden="true"></i><b>Content and motion.</b> AI imagery direction, creative pipelines, product visualisation, XR and interactive spaces, games</button>
     </div>
     <div class="stage">
       <div class="bars" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -56,9 +57,49 @@
   <section id="design" class="wrap" aria-label="Design work">
     <ul class="grid" id="grid-design"></ul>
   </section>
+
+  <section id="writing" class="lately" aria-label="Writing">
+    <h2 class="wrap">Writing</h2>
+    <ul class="strip posts" id="posts"></ul>
+  </section>
+
+  <section id="lately" class="lately" aria-label="Lately">
+    <h2 class="wrap">Lately</h2>
+    <ul class="strip" id="strip"></ul>
+  </section>
+
+  <section id="start" class="start" aria-labelledby="start-title">
+    <div class="wrap">
+      <h2 id="start-title">Start a project.</h2>
+      <div class="start-body">
+        <p class="direct" id="direct"></p>
+        <form id="brief">
+          <p class="sentence">
+            My name is <input name="name" placeholder="your name" aria-label="Your name" autocomplete="name" required>
+            and I’d like to talk about
+            <select name="what" aria-label="What it is">
+              <option>a new brand</option><option selected>an app</option><option>a website</option><option>motion and content</option><option>an interactive space</option>
+            </select>
+            that is
+            <select name="stage" aria-label="How far along it is">
+              <option selected>just an idea</option><option>ready to design</option><option>half built</option><option>live and needs work</option>
+            </select>.
+            Reach me at <input name="email" type="email" placeholder="email address" aria-label="Email address" autocomplete="email">
+            or <input name="phone" type="tel" placeholder="phone" aria-label="Phone number" autocomplete="tel">.
+          </p>
+          <div class="send">
+            <button class="pill dark" type="submit">Send message <i class="icon" style="--icon:url(assets/icons/send.svg)" aria-hidden="true"></i></button>
+            <label><input type="checkbox" name="consent" required><span></span>Yes, please contact me about this project</label>
+          </div>
+          <p class="status" role="status"></p>
+        </form>
+      </div>
+    </div>
+  </section>
 </main>
 
-<footer class="wrap">
+<footer>
+  <div class="wrap">
   <div>
     <h2>© Straw+Berry 2026</h2>
     <div class="faces small"></div>
@@ -74,9 +115,21 @@
       <li><a href="#services">Services</a></li>
       <li><a href="#about">About</a></li>
       <li><a href="#design">Design</a></li>
+      <li><a href="#writing">Writing</a></li>
+      <li><a href="#start">Start a project</a></li>
     </ul>
   </div>
+  </div>
 </footer>
+
+<div class="cursor" aria-hidden="true"></div>
+
+<dialog class="story" aria-label="Story">
+  <div class="story-bars"></div>
+  <img alt="">
+  <p></p>
+  <button type="button" class="pill close">Close</button>
+</dialog>
 
 <script src="https://unpkg.com/lenis@1.1.20/dist/lenis.min.js"></script>
 <script src="main.js"></script>

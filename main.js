@@ -6,6 +6,26 @@ const team = [
   { name: "Raghav", video: "", crop: "50% 50%" },
   { name: "", video: "", crop: "50% 50%" },
 ];
+// The pictures in "Lately". Put your own in assets/stories/ and point to them
+// like this: { img: "stories/studio.jpg", caption: "In the studio" }
+const stories = [
+  { img: "work/cozyrally.jpg", caption: "Cozy Rally" },
+  { img: "work/clearbreath-app.jpg", caption: "Clear Breath" },
+  { img: "work/benchroom-brand.jpg", caption: "Benchroom" },
+  { img: "work/icons.jpg", caption: "Pixel and Cove Icons" },
+  { img: "work/airpaste-canvas.jpg", caption: "AirPaste" },
+  { img: "work/waave.webp", caption: "Waave" },
+];
+// Writing. To add a piece, put its picture in assets/work/ and copy a line.
+const writing = [
+  { title: "Designing an alert system where eight seconds matter", img: "carerelay.jpg", url: "https://raghavprasanna.co.uk/carerelay.html" },
+  { title: "Researching an app idea before designing it", img: "research.jpg", url: "https://raghavprasanna.co.uk/case3.html" },
+  { title: "A room of AI voices on your own PC", img: "benchroom-brand.jpg", url: "https://raghavprasanna.co.uk/openbenchroom.html" },
+  { title: "Making an AI data marketplace people can trust", img: "opendatabay.jpg", url: "https://raghavprasanna.co.uk/opendatabay.html" },
+];
+// Where the "Start a project" form sends messages. While this is empty,
+// the form copies the message so the visitor can paste it to you.
+const contactEmail = "raghavprasanna2000@gmail.com";
 // Where "Book a call" goes, and the other ways to reach you.
 const bookingUrl = "https://raghavprasanna.co.uk/#about";
 const contact = [
@@ -40,16 +60,17 @@ const external = 'target="_blank" rel="noopener"';
 const face = (p, label) => p.video
   ? `<span class="face"><video src="assets/team/${p.video}" style="object-position:${p.crop}" muted loop playsinline ${still ? "" : "autoplay"} preload="auto"></video>${label}</span>`
   : `<span class="face empty">${label}</span>`;
-document.querySelectorAll(".faces").forEach(el => el.innerHTML = team.map(p => face(p, "")).join(""));
+document.querySelectorAll(".flyer, .small").forEach(el => el.innerHTML = team.map(p => face(p, "")).join(""));
+document.querySelectorAll(".spot, .mini").forEach(el => el.innerHTML = team.map(() => '<span class="face"></span>').join(""));
 document.querySelector(".pair").innerHTML = team.map(p => face(p, p.name ? `<span>${p.name}</span>` : "")).join("");
 
 document.querySelectorAll("[data-book]").forEach(a => Object.assign(a, { href: bookingUrl, target: "_blank", rel: "noopener" }));
 document.getElementById("contact").innerHTML = contact.map(([t, u]) => `<li><a href="${u}" ${external}>${t}</a></li>`).join("");
 
 // Main projects and design grid
-const card = p => `<li><a class="card" href="${p.url}" ${external}><div class="shot"><img src="assets/work/${p.img}" alt="${p.name}" loading="lazy"></div><p><b>${p.name}.</b> ${p.note}</p></a></li>`;
-document.getElementById("grid-main").innerHTML = main.map(card).join("");
-document.getElementById("grid-design").innerHTML = designs.map(card).join("");
+const card = (p, cursor) => `<li><a class="card" href="${p.url}" ${external} ${cursor ? `data-cursor="${cursor}"` : ""}><div class="shot"><img src="assets/work/${p.img}" alt="${p.name}" loading="lazy"></div><p><b>${p.name}.</b> ${p.note}</p></a></li>`;
+document.getElementById("grid-main").innerHTML = main.map(p => card(p, "View project")).join("");
+document.getElementById("grid-design").innerHTML = designs.map(p => card(p)).join("");
 
 // Smooth scrolling. Without the library, or with reduced motion, the page scrolls normally.
 const lenis = !still && window.Lenis ? new Lenis({ lerp: .09 }) : null;
@@ -57,12 +78,153 @@ if (lenis) requestAnimationFrame(function raf(time) { lenis.raf(time); requestAn
 document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener("click", e => {
   const target = document.querySelector(a.getAttribute("href"));
   e.preventDefault();
-  const top = a.getAttribute("href") === "#top" ? 0 : target.getBoundingClientRect().top + scrollY - 112;
+  const top = a.getAttribute("href") === "#top" ? 0 : target.getBoundingClientRect().top + scrollY - (target.id === "start" ? 0 : 112);
   if (lenis) lenis.scrollTo(top); else scrollTo(0, top);
 }));
-// Small faces appear in the header once the big ones have scrolled away
-new IntersectionObserver(([e]) => document.body.classList.toggle("scrolled", !e.isIntersecting))
-  .observe(document.querySelector(".big"));
+// The two faces start large in the hero, then shrink into the top bar as you scroll.
+const flyer = document.querySelector(".flyer");
+const spot = document.querySelector(".spot");
+const dock = document.querySelector(".mini");
+let from, to;
+function measure() {
+  const s = spot.getBoundingClientRect(), d = dock.getBoundingClientRect();
+  from = { x: s.left + s.width / 2, y: s.top + scrollY + s.height / 2, w: s.width, h: s.height };
+  to = { x: d.left + d.width / 2, y: d.top + d.height / 2, w: d.width };
+  fly();
+}
+function fly() {
+  const distance = from.y - to.y;
+  const p = Math.min(1, Math.max(0, scrollY / distance));
+  const ease = p * p * (3 - 2 * p);
+  const scale = 1 + (to.w / from.w - 1) * ease;
+  const x = from.x + (to.x - from.x) * ease;
+  const y = from.y - Math.min(scrollY, distance);
+  flyer.style.transform = `translate(${x - from.w / 2}px, ${y - from.h / 2}px) scale(${scale})`;
+}
+addEventListener("scroll", fly, { passive: true });
+new ResizeObserver(measure).observe(document.body);
+addEventListener("resize", measure);
+measure();
+
+// "Lately": the strip of pictures and the story viewer
+const strip = document.getElementById("strip");
+strip.innerHTML = stories.map((s, i) => `<li><button type="button" data-cursor="View story" data-index="${i}"><img src="assets/${s.img}" alt="${s.caption}" draggable="false"></button></li>`).join("");
+
+const viewer = document.querySelector(".story");
+const viewerImage = viewer.querySelector("img");
+const viewerBars = viewer.querySelector(".story-bars");
+viewerBars.innerHTML = stories.map(() => "<i></i>").join("");
+let current = 0;
+function showStory(i) {
+  if (i < 0) i = 0;
+  if (i >= stories.length) return viewer.close();
+  current = i;
+  viewerImage.src = "assets/" + stories[i].img;
+  viewerImage.alt = stories[i].caption;
+  viewer.querySelector("p").textContent = stories[i].caption;
+  [...viewerBars.children].forEach((bar, n) => bar.className = n < i ? "done" : "");
+  if (!viewer.open) { viewer.showModal(); lenis?.stop(); }
+  void viewer.offsetWidth; // restarts the timer bar
+  viewerBars.children[i].className = "on";
+}
+viewer.addEventListener("close", () => lenis?.start());
+viewer.addEventListener("animationend", () => showStory(current + 1));
+viewer.addEventListener("click", e => {
+  if (e.target.closest(".close")) return viewer.close();
+  showStory(current + (e.clientX < innerWidth / 3 ? -1 : 1));
+});
+viewer.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") showStory(current + 1);
+  if (e.key === "ArrowLeft") showStory(current - 1);
+});
+
+// The writing row
+const posts = document.getElementById("posts");
+posts.innerHTML = writing.map(w => `<li><a href="${w.url}" ${external} draggable="false" data-cursor="Read" data-cursor-icon="notebook"><span class="shot"><img src="assets/work/${w.img}" alt="" loading="lazy" draggable="false"></span><span class="title">${w.title}</span></a></li>`).join("");
+
+// Drag either row sideways with the mouse. A drag doesn't count as a click.
+let grab = null, dragged = false;
+[strip, posts].forEach(row => {
+  row.addEventListener("pointerdown", e => {
+    dragged = false;
+    if (e.pointerType === "mouse" && e.button === 0) grab = { row, x: e.clientX, left: row.scrollLeft };
+  });
+  row.addEventListener("click", e => { if (dragged) e.preventDefault(); });
+});
+addEventListener("pointermove", e => {
+  if (!grab) return;
+  if (Math.abs(e.clientX - grab.x) > 5) dragged = true;
+  grab.row.scrollLeft = grab.left - (e.clientX - grab.x);
+});
+addEventListener("pointerup", () => grab = null);
+strip.addEventListener("click", e => {
+  const button = e.target.closest("button");
+  if (button && !dragged) showStory(Number(button.dataset.index));
+});
+
+// A frosted label follows the mouse over anything marked with data-cursor
+const cursor = document.querySelector(".cursor");
+let pointer = null;
+function label() {
+  const target = pointer && document.elementFromPoint(pointer.x, pointer.y)?.closest("[data-cursor]");
+  if (target) {
+    const icon = target.dataset.cursorIcon;
+    cursor.classList.toggle("has-icon", Boolean(icon));
+    cursor.innerHTML = icon ? `<i class="icon" style="--icon:url(assets/icons/${icon}.svg)"></i>` : target.dataset.cursor;
+  }
+  if (pointer) cursor.style.translate = `${pointer.x}px ${pointer.y}px`;
+  cursor.classList.toggle("show", Boolean(target));
+}
+if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+  addEventListener("pointermove", e => { pointer = { x: e.clientX, y: e.clientY }; label(); });
+  addEventListener("scroll", label, { passive: true });
+  document.documentElement.addEventListener("pointerleave", () => { pointer = null; label(); });
+}
+
+// "Start a project": a sentence with blanks instead of a form
+const brief = document.getElementById("brief");
+const blanks = [...brief.querySelectorAll(".sentence input, .sentence select")];
+const ruler = document.body.appendChild(document.createElement("span"));
+ruler.className = "ruler";
+function fit(field) {
+  ruler.style.font = getComputedStyle(field).font;
+  ruler.style.letterSpacing = getComputedStyle(field).letterSpacing;
+  ruler.textContent = field.value || field.placeholder;
+  field.style.width = Math.ceil(ruler.offsetWidth) + 4 + "px";
+}
+const fitAll = () => blanks.forEach(fit);
+blanks.forEach(field => field.addEventListener("input", () => { field.setCustomValidity(""); fit(field); }));
+addEventListener("resize", fitAll);
+document.fonts.ready.then(fitAll);
+fitAll();
+
+const direct = document.getElementById("direct");
+direct.innerHTML = contactEmail
+  ? `Or write to us directly<br><a href="mailto:${contactEmail}">${contactEmail}</a>`
+  : `Or find us here<br><a href="${bookingUrl}" ${external}>Founder’s portfolio</a>`;
+
+brief.querySelector("button").addEventListener("click", () => {
+  const { email, phone } = brief.elements;
+  email.setCustomValidity(email.value || phone.value ? "" : "Add an email address or a phone number");
+});
+brief.addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(brief));
+  const reach = [f.email, f.phone].filter(Boolean).join(" or ");
+  const message = `My name is ${f.name} and I’d like to talk about ${f.what} that is ${f.stage}. Reach me at ${reach}.`;
+  const status = brief.querySelector(".status");
+  if (contactEmail) {
+    location.href = `mailto:${contactEmail}?subject=${encodeURIComponent("New project from " + f.name)}&body=${encodeURIComponent(message)}`;
+    status.textContent = "Your email app should open with the message ready to send";
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(message);
+    status.textContent = "Not sent yet. Your message is copied, so paste it to us using the link on this page";
+  } catch {
+    status.textContent = "Not sent yet. Copy this and send it to us: " + message;
+  }
+});
 
 // What we do: three cards drive the picture beside them
 const shots = [["icons.jpg", "clearbreath-app.jpg", "research.jpg"], ["airpaste-canvas.jpg", "carerelay.jpg", "waave.webp"], ["cozyrally.jpg", "benchroom-brand.jpg", "opendatabay.jpg"]];
