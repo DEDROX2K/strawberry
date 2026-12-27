@@ -1,10 +1,10 @@
 // ---- Edit these ------------------------------------------------------------
-// The two faces. Drop the blinking clips into assets/team/ and write the file
-// names in "video". If both people are in one clip, use the same file twice and
+// The two faces: this is also the logo. "img" is the still picture. For blinking
+// clips, drop them into assets/team/ and write the file names in "video". If both people are in one clip, use the same file twice and
 // set "crop" to "25% 50%" for the left person and "75% 50%" for the right one.
 const team = [
-  { name: "Raghav", video: "", crop: "50% 50%" },
-  { name: "", video: "", crop: "50% 50%" },
+  { name: "Raghav", img: "raghav.png", video: "", crop: "50% 50%" },
+  { name: "", img: "partner.png", video: "", crop: "50% 50%" },
 ];
 // The pictures in "Lately". Put your own in assets/stories/ and point to them
 // like this: { img: "stories/studio.jpg", caption: "In the studio" }
@@ -59,7 +59,9 @@ const external = 'target="_blank" rel="noopener"';
 // Faces
 const face = (p, label) => p.video
   ? `<span class="face"><video src="assets/team/${p.video}" style="object-position:${p.crop}" muted loop playsinline ${still ? "" : "autoplay"} preload="auto"></video>${label}</span>`
-  : `<span class="face empty">${label}</span>`;
+  : p.img
+    ? `<span class="face"><img src="assets/team/${p.img}" alt="${p.name}" draggable="false">${label}</span>`
+    : `<span class="face empty">${label}</span>`;
 document.querySelectorAll(".flyer, .small").forEach(el => el.innerHTML = team.map(p => face(p, "")).join(""));
 document.querySelectorAll(".spot, .mini").forEach(el => el.innerHTML = team.map(() => '<span class="face"></span>').join(""));
 document.querySelector(".pair").innerHTML = team.map(p => face(p, p.name ? `<span>${p.name}</span>` : "")).join("");
